@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useForm, ValidationError } from "@formspree/react";
 import { motion } from "framer-motion";
 import {
   ShieldCheck,
@@ -35,7 +36,6 @@ const phone = "516-778-2242";
 const phoneHref = "tel:+15167782242";
 const email = "allmarketcoverageinsurance@gmail.com";
 const emailHref = `mailto:${email}`;
-const FORM_ENDPOINT = "https://formspree.io/f/REPLACE_WITH_YOUR_FORM_ID"; // Replace with a live Formspree endpoint or your own backend API route.
 
 const coverageOptions = [
   {
@@ -214,7 +214,7 @@ const faqs = [
 export default function AllMarketCoverageInsurance() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", phone: "", coverage: "Auto Insurance", message: "", details: {} });
-  const [submitted, setSubmitted] = useState(false);
+  const [state, handleFormspreeSubmit] = useForm("mredkyjy");
 
   const quoteSummary = useMemo(() => {
     if (!form.name && !form.email && !form.phone) return "Start your quote request below.";
@@ -225,44 +225,6 @@ export default function AllMarketCoverageInsurance() {
 
   const updateDetail = (name, value) => {
     setForm({ ...form, details: { ...form.details, [name]: value } });
-  };
-
-  const buildEmailBody = () => {
-    const detailsText = Object.entries(form.details)
-      .map(([key, value]) => `${key}: ${value}`)
-      .join("%0D%0A");
-
-    return `New Quote Request%0D%0A%0D%0AName: ${form.name}%0D%0AEmail: ${form.email}%0D%0APhone: ${form.phone}%0D%0AInsurance Type: ${form.coverage}%0D%0AMessage: ${form.message}%0D%0A%0D%0AQuote Details:%0D%0A${detailsText}`;
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const payload = {
-      name: form.name,
-      email: form.email,
-      phone: form.phone,
-      insurance_type: form.coverage,
-      message: form.message,
-      details: form.details,
-      submitted_to: email,
-    };
-
-    if (!FORM_ENDPOINT.includes("REPLACE_WITH_YOUR_FORM_ID")) {
-      try {
-        await fetch(FORM_ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(payload),
-        });
-        setSubmitted(true);
-        return;
-      } catch (error) {
-        console.error(error);
-      }
-    }
-
-    window.location.href = `${emailHref}?subject=New ${form.coverage} Quote Request&body=${buildEmailBody()}`;
-    setSubmitted(true);
   };
 
   const navItems = ["Coverage", "Review", "Brand", "Process", "FAQ", "Contact"];
@@ -380,26 +342,33 @@ export default function AllMarketCoverageInsurance() {
                     </div>
                   </div>
 
-                  <form id="quote" className="grid gap-4" onSubmit={handleSubmit}>
+                  <form id="quote" className="grid gap-4" onSubmit={handleFormspreeSubmit}>
                     <input
+                      name="name"
                       className="rounded-2xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-slate-950"
                       placeholder="Full name"
                       value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
                     />
                     <input
+                      name="email"
+                      type="email"
                       className="rounded-2xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-slate-950"
                       placeholder="Email address"
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      required
                     />
+                    <ValidationError field="email" errors={state.errors} />
                     <input
+                      name="phone"
                       className="rounded-2xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-slate-950"
                       placeholder="Phone number"
                       value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     />
                     <select
+                      name="coverage"
                       className="rounded-2xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-slate-950"
                       value={form.coverage}
                       onChange={(e) => setForm({ ...form, coverage: e.target.value, details: {} })}
@@ -415,6 +384,7 @@ export default function AllMarketCoverageInsurance() {
                         <label key={question.name} className="grid gap-2 text-sm font-bold text-slate-700">
                           {question.label}
                           <input
+                            name={question.name}
                             className="rounded-2xl border border-slate-200 bg-white px-4 py-3 font-normal outline-none focus:border-sky-700"
                             placeholder={question.placeholder}
                             value={form.details[question.name] || ""}
@@ -424,13 +394,17 @@ export default function AllMarketCoverageInsurance() {
                       ))}
                     </div>
                     <textarea
+                      name="message"
                       className="min-h-[110px] rounded-2xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-sky-700"
                       placeholder="Anything else we should know?"
                       value={form.message}
                       onChange={(e) => setForm({ ...form, message: e.target.value })}
                     />
-                    <Button className="rounded-2xl bg-sky-700 py-6 text-base font-bold hover:bg-sky-800">Send Quote Request</Button>
-                    {submitted && <p className="rounded-2xl bg-green-50 p-4 text-sm font-bold text-green-700">Quote request started. Check your email app or backend form inbox.</p>}
+                    <ValidationError field="message" errors={state.errors} />
+                    <Button type="submit" disabled={state.submitting} className="rounded-2xl bg-sky-700 py-6 text-base font-bold hover:bg-sky-800">
+                      Send Quote Request
+                    </Button>
+                    {state.succeeded && <p className="rounded-2xl bg-green-50 p-4 text-sm font-bold text-green-700">Thanks! Your quote request was sent successfully.</p>}
                     <p className="rounded-2xl bg-slate-100 p-4 text-sm font-medium text-slate-600">{quoteSummary}</p>
                     <p className="text-center text-xs leading-5 text-slate-500">Or contact us directly at {phone} or {email}</p>
                   </form>
